@@ -1,0 +1,10 @@
+[package]
+name = "grin-domain"
+description = "Pure domain logic of the GrIn chart viewer: expression engine, math, transforms, wavelets, file parsing, canvas model, project serialization."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+calamine = "0.30"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -1,0 +1,16 @@
+[package]
+name = "grin-app"
+description = "GrIn chart viewer UI built with GPUI and gpui-kit."
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "grin"
+path = "src/main.rs"
+
+[dependencies]
+grin-domain = { path = "../domain" }
+gpui-kit = { workspace = true }
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
