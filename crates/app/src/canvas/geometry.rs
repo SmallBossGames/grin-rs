@@ -62,6 +62,18 @@ pub fn find_functions_area(
     }
 }
 
+/// Moves the area by `origin`: the area edges are canvas-local, while canvas
+/// painting and mouse handling work in window coordinates (gpui
+/// `Style::paint` does not translate the paint origin to the element).
+pub fn shifted_area(area: &FunctionsArea, origin_x: f64, origin_y: f64) -> FunctionsArea {
+    FunctionsArea {
+        x: area.x + origin_x,
+        y: area.y + origin_y,
+        width: area.width,
+        height: area.height,
+    }
+}
+
 /// Finds the axis located under the given point
 /// (C# `AxisExtensions.FindLocatedAxisOrNull`).
 ///

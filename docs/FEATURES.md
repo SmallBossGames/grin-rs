@@ -250,7 +250,9 @@ deviation.
    cross the "Font"/"Font Size" rows (size on "Font", family on "Font Size").
 3. Deliberate fixes (documented deviations): FileCheckedEvent wiring works; icons via
    gpui-kit; theme-aware canvas curve colors (Avalonia CanvasTheme precedent); dialogs
-   use gpui-kit Dialog/AlertDialog patterns.
+   use gpui-kit Dialog/AlertDialog patterns; an unreadable CLI result file prints to
+   stderr and leaves the canvas unchanged instead of crashing like the original's
+   uncaught `IOException`.
 4. VIEW-mode drag pan: RESOLVED — grin-javafx `DraggedHandler.handleDragged` pans the
    axis under the cursor (axis strip only) via `panAxis`; grin-rs implements the pan.
    The Avalonia port's no-op is rejected (canonical source wins).

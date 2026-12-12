@@ -7,6 +7,7 @@
 pub mod actions;
 pub mod canvas;
 pub mod dialogs;
+pub mod launcher;
 pub mod menus;
 pub mod panel;
 pub mod state;
@@ -33,13 +34,23 @@ const WINDOW_MIN_SIZE: Size<Pixels> = size(px(600.0), px(500.0));
 /// opens the main window and runs the event loop until it closes.
 pub fn run() {
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
+        // The full icon bundle: the default subset omits icons the modes
+        // toolbar needs (mouse-pointer-2, move, pencil).
+        .with_assets(gpui_kit::assets::AllAssets)
         .run(|cx| {
             gpui_kit::init(cx);
             menus::init_menus(cx);
-            gpui_kit::open_window(window_options(cx), cx, |window, cx| {
+            // JFX `GrinApplication.init`: the config parse happens before the
+            // window; an invalid argument list exits here.
+            let config = launcher::config_from_env();
+            gpui_kit::open_window(window_options(cx), cx, move |window, cx| {
                 let view = cx.new(|cx| GrinView::new(window, cx));
                 register_actions(cx, &view);
+                // JFX `GrinApplication.start`: charts load right after show.
+                if let Some(config) = &config {
+                    let canvas = view.read(cx).canvas_state().clone();
+                    launcher::load_and_show_charts(config, &canvas, cx);
+                }
                 view
             })
             .detach_and_log_err(cx);
@@ -193,6 +204,7 @@ impl Render for GrinView {
                 state.clone(),
                 self.toolbar_tab,
                 view.clone(),
+                cx,
             ))
             .child({
                 // The context menu overlay floats above the canvas element.
@@ -218,6 +230,9 @@ fn canvas_host(state: Entity<CanvasState>) -> gpui_kit::Div {
     div()
         .flex_1()
         .relative()
+        // The canvas paints in window space; clip it to the host so
+        // zoomed-out curves cannot spill over the toolbar or panel.
+        .overflow_hidden()
         .on_mouse_down(MouseButton::Left, {
             let state = state.clone();
             move |event, _: &mut Window, cx: &mut App| {

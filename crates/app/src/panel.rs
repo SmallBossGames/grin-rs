@@ -3,11 +3,13 @@
 
 use gpui_kit::{
     App, Context, Div, Entity, Hsla, IntoElement, SharedString, Window,
+    assets::IconName,
     component::{
-        ActiveTheme as _, IndexPath, Selectable,
-        button::Button,
+        ActiveTheme as _, Icon, IndexPath, Selectable,
+        button::{Button, ButtonVariants as _},
         h_flex,
         list::{List, ListDelegate, ListState},
+        switch::Switch,
         tab::{Tab, TabBar},
         v_flex,
     },
@@ -32,6 +34,10 @@ use crate::{
 const PANEL_WIDTH: f32 = 320.0;
 /// The row height (gpui-component lists require uniform item heights).
 const ROW_HEIGHT: f32 = 30.0;
+/// The vertical breathing room between rows so adjacent action buttons
+/// never touch. The buttons' natural height (~34px) must stay below the
+/// row height or the extra space collapses into the buttons.
+const ROW_GAP: f32 = 10.0;
 
 /// The four panel list states (JFX `ElementsView` tabs).
 pub struct PanelLists {
@@ -222,51 +228,79 @@ impl IntoElement for FunctionRow {
     type Element = Div;
 
     fn into_element(self) -> Self::Element {
-        // The JFX row carries Copy / Edit / Delete buttons on the right.
+        // Fixed identity lane (swatch), flexible name, fixed trailing lane of
+        // icon actions: the JFX row's Copy / Edit / Delete buttons.
         let copy_canvas = self.canvas.clone();
         let copy_function = self.function.clone();
         let edit_canvas = self.canvas.clone();
         let edit_function = self.function.clone();
         let delete_canvas = self.canvas.clone();
         let delete_function = self.function.clone();
-        div()
-            .h(px(ROW_HEIGHT))
+        h_flex()
+            .h(px(ROW_HEIGHT + ROW_GAP))
             .px_2()
-            .flex()
-            .flex_row()
-            .items_center()
             .gap_2()
+            .items_center()
             .child(
                 div()
-                    .w(px(15.0))
-                    .h(px(self.line_size.max(1.0) as f32))
-                    .bg(self.color)
-                    .flex_shrink_0(),
+                    .w_4()
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .w(px(15.0))
+                            .h(px(self.line_size.max(1.0) as f32))
+                            .bg(self.color),
+                    ),
             )
-            .child(self.name)
+            .child(div().flex_1().min_w_0().truncate().child(self.name))
             .child(
-                Button::new("function-row-copy")
-                    .label("Скопировать")
-                    .on_click(move |_, window, cx: &mut App| {
-                        copy_function::open(copy_canvas.clone(), &copy_function, window, cx);
-                    }),
-            )
-            .child(
-                Button::new("function-row-edit")
-                    .label("Отредактировать")
-                    .on_click(move |_, window, cx: &mut App| {
-                        change_function::open(edit_canvas.clone(), &edit_function, window, cx);
-                    }),
-            )
-            .child(
-                Button::new("function-row-delete")
-                    .label("Удалить")
-                    .on_click(move |_, _, cx: &mut App| {
-                        delete_canvas.update(cx, |s, _| {
-                            let mut service = FunctionCanvasService::new(&mut s.model);
-                            service.delete_function(&delete_function);
-                        });
-                    }),
+                h_flex()
+                    .gap_1()
+                    .items_center()
+                    .flex_shrink_0()
+                    .child(
+                        Button::new("function-row-copy")
+                            .ghost()
+                            .icon(Icon::new(IconName::Copy))
+                            .tooltip("Copy")
+                            .on_click(move |_, window, cx: &mut App| {
+                                copy_function::open(
+                                    copy_canvas.clone(),
+                                    &copy_function,
+                                    window,
+                                    cx,
+                                );
+                            }),
+                    )
+                    .child(
+                        Button::new("function-row-edit")
+                            .ghost()
+                            .icon(Icon::new(IconName::Pencil))
+                            .tooltip("Edit")
+                            .on_click(move |_, window, cx: &mut App| {
+                                change_function::open(
+                                    edit_canvas.clone(),
+                                    &edit_function,
+                                    window,
+                                    cx,
+                                );
+                            }),
+                    )
+                    .child(
+                        Button::new("function-row-delete")
+                            .danger()
+                            .icon(Icon::new(IconName::Trash))
+                            .tooltip("Delete")
+                            .on_click(move |_, _, cx: &mut App| {
+                                delete_canvas.update(cx, |s, _| {
+                                    let mut service = FunctionCanvasService::new(&mut s.model);
+                                    service.delete_function(&delete_function);
+                                });
+                            }),
+                    ),
             )
     }
 }
@@ -297,23 +331,33 @@ impl IntoElement for AxisRow {
     type Element = Div;
 
     fn into_element(self) -> Self::Element {
-        // The JFX row carries an Edit button on the right.
         let canvas = self.canvas.clone();
         let axis = self.axis.clone();
-        div()
-            .h(px(ROW_HEIGHT))
+        h_flex()
+            .h(px(ROW_HEIGHT + ROW_GAP))
             .px_2()
-            .flex()
-            .flex_row()
-            .items_center()
             .gap_2()
-            .child(row_label(self.name))
+            .items_center()
             .child(
-                Button::new("axis-row-edit")
-                    .label("Редактировать")
-                    .on_click(move |_, window, cx: &mut App| {
-                        change_axis::open(canvas.clone(), &axis, window, cx);
-                    }),
+                div()
+                    .w_4()
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(Icon::new(IconName::Axis3d)),
+            )
+            .child(div().flex_1().min_w_0().truncate().child(self.name))
+            .child(
+                h_flex().gap_1().items_center().flex_shrink_0().child(
+                    Button::new("axis-row-edit")
+                        .ghost()
+                        .icon(Icon::new(IconName::Pencil))
+                        .tooltip("Edit")
+                        .on_click(move |_, window, cx: &mut App| {
+                            change_axis::open(canvas.clone(), &axis, window, cx);
+                        }),
+                ),
             )
     }
 }
@@ -345,7 +389,10 @@ impl IntoElement for SpaceRow {
     type Element = Div;
 
     fn into_element(self) -> Self::Element {
-        // The JFX row carries Copy / Edit / Delete buttons on the right.
+        // The grid toggle takes effect immediately, so it is a controlled
+        // Switch; the JFX Copy / Edit / Delete buttons become icon actions.
+        let grid_canvas = self.canvas.clone();
+        let grid_name = self.space.name.clone();
         let copy_canvas = self.canvas.clone();
         let copy_space = self.space.clone();
         let edit_canvas = self.canvas.clone();
@@ -353,37 +400,86 @@ impl IntoElement for SpaceRow {
         let delete_canvas = self.canvas.clone();
         let delete_space = self.space.clone();
         h_flex()
-            .h(px(ROW_HEIGHT))
+            .h(px(ROW_HEIGHT + ROW_GAP))
             .px_2()
-            .flex_row()
-            .items_center()
             .gap_2()
-            .child(self.name)
-            .child(if self.show_grid {
-                "Grid: Yes"
-            } else {
-                "Grid: No"
-            })
-            .child(Button::new("space-row-copy").label("Скопировать").on_click(
-                move |_, window, cx: &mut App| {
-                    change_space::open_copy(copy_canvas.clone(), &copy_space, window, cx);
-                },
-            ))
+            .items_center()
             .child(
-                Button::new("space-row-edit")
-                    .label("Редактировать")
-                    .on_click(move |_, window, cx: &mut App| {
-                        change_space::open_change(edit_canvas.clone(), &edit_space, window, cx);
+                div()
+                    .w_4()
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(Icon::new(IconName::ChartScatter)),
+            )
+            .child(div().flex_1().min_w_0().truncate().child(self.name))
+            .child(
+                Switch::new("space-row-grid")
+                    .checked(self.show_grid)
+                    .label("Grid")
+                    .on_click(move |checked, _, cx: &mut App| {
+                        // The space name is the list's identity column; the
+                        // model holds no other stable id.
+                        grid_canvas.update(cx, |s, ctx| {
+                            if let Some(space) = s
+                                .model
+                                .cartesian_spaces
+                                .iter_mut()
+                                .find(|space| space.name == grid_name)
+                            {
+                                space.is_show_grid = *checked;
+                            }
+                            ctx.notify();
+                        });
                     }),
             )
-            .child(Button::new("space-row-delete").label("Удалить").on_click(
-                move |_, _, cx: &mut App| {
-                    delete_canvas.update(cx, |s, _| {
-                        let mut service = CartesianCanvasService::new(&mut s.model);
-                        service.delete_cartesian_space(&delete_space);
-                    });
-                },
-            ))
+            .child(
+                h_flex()
+                    .gap_1()
+                    .items_center()
+                    .flex_shrink_0()
+                    .child(
+                        Button::new("space-row-copy")
+                            .ghost()
+                            .icon(Icon::new(IconName::Copy))
+                            .tooltip("Copy")
+                            .on_click(move |_, window, cx: &mut App| {
+                                change_space::open_copy(
+                                    copy_canvas.clone(),
+                                    &copy_space,
+                                    window,
+                                    cx,
+                                );
+                            }),
+                    )
+                    .child(
+                        Button::new("space-row-edit")
+                            .ghost()
+                            .icon(Icon::new(IconName::Pencil))
+                            .tooltip("Edit")
+                            .on_click(move |_, window, cx: &mut App| {
+                                change_space::open_change(
+                                    edit_canvas.clone(),
+                                    &edit_space,
+                                    window,
+                                    cx,
+                                );
+                            }),
+                    )
+                    .child(
+                        Button::new("space-row-delete")
+                            .danger()
+                            .icon(Icon::new(IconName::Trash))
+                            .tooltip("Delete")
+                            .on_click(move |_, _, cx: &mut App| {
+                                delete_canvas.update(cx, |s, _| {
+                                    let mut service = CartesianCanvasService::new(&mut s.model);
+                                    service.delete_cartesian_space(&delete_space);
+                                });
+                            }),
+                    ),
+            )
     }
 }
 
@@ -418,36 +514,49 @@ impl IntoElement for DescriptionRow {
     type Element = Div;
 
     fn into_element(self) -> Self::Element {
-        // The JFX row carries an Edit button on the right.
         let canvas = self.canvas.clone();
         let space = self.space.clone();
         let description = self.description.clone();
-        div()
-            .h(px(ROW_HEIGHT))
+        h_flex()
+            .h(px(ROW_HEIGHT + ROW_GAP))
             .px_2()
-            .flex()
-            .flex_row()
-            .items_center()
             .gap_2()
+            .items_center()
             .child(
                 div()
+                    .w_4()
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(Icon::new(IconName::Type)),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
                     .font_family(self.font.family.clone())
                     .text_size(px(self.font.size as f32))
                     .text_color(self.color)
                     .child(self.text),
             )
             .child(
-                Button::new("description-row-edit")
-                    .label("Отредактировать")
-                    .on_click(move |_, window, cx: &mut App| {
-                        change_description::open_update(
-                            canvas.clone(),
-                            &space,
-                            &description,
-                            window,
-                            cx,
-                        );
-                    }),
+                h_flex().gap_1().items_center().flex_shrink_0().child(
+                    Button::new("description-row-edit")
+                        .ghost()
+                        .icon(Icon::new(IconName::Pencil))
+                        .tooltip("Edit")
+                        .on_click(move |_, window, cx: &mut App| {
+                            change_description::open_update(
+                                canvas.clone(),
+                                &space,
+                                &description,
+                                window,
+                                cx,
+                            );
+                        }),
+                ),
             )
     }
 }
@@ -468,14 +577,19 @@ fn description_row(
     }
 }
 
-fn row_label(name: SharedString) -> Div {
+/// Muted empty-state hint naming the next action (design guide: an empty
+/// state explains what to do).
+fn empty_state(cx: &App, text: &str) -> Div {
     div()
-        .h(px(ROW_HEIGHT))
-        .px_2()
+        .size_full()
         .flex()
-        .flex_row()
         .items_center()
-        .child(name)
+        .justify_center()
+        .px_4()
+        .text_center()
+        .text_sm()
+        .text_color(cx.theme().muted_foreground)
+        .child(text.to_string())
 }
 
 /// The functions-list delegate.
@@ -499,6 +613,14 @@ impl FunctionsDelegate {
 
 impl ListDelegate for FunctionsDelegate {
     type Item = FunctionRow;
+
+    fn render_empty(
+        &mut self,
+        _: &mut Window,
+        cx: &mut Context<ListState<Self>>,
+    ) -> impl IntoElement {
+        empty_state(cx, "No functions yet — add one from the Chart tab")
+    }
 
     fn items_count(&self, _section: usize, _cx: &App) -> usize {
         self.rows.len()
@@ -545,6 +667,14 @@ impl AxesDelegate {
 impl ListDelegate for AxesDelegate {
     type Item = AxisRow;
 
+    fn render_empty(
+        &mut self,
+        _: &mut Window,
+        cx: &mut Context<ListState<Self>>,
+    ) -> impl IntoElement {
+        empty_state(cx, "No axes yet")
+    }
+
     fn items_count(&self, _section: usize, _cx: &App) -> usize {
         self.rows.len()
     }
@@ -590,6 +720,14 @@ impl SpacesDelegate {
 impl ListDelegate for SpacesDelegate {
     type Item = SpaceRow;
 
+    fn render_empty(
+        &mut self,
+        _: &mut Window,
+        cx: &mut Context<ListState<Self>>,
+    ) -> impl IntoElement {
+        empty_state(cx, "No spaces yet")
+    }
+
     fn items_count(&self, _section: usize, _cx: &App) -> usize {
         self.rows.len()
     }
@@ -634,6 +772,14 @@ impl DescriptionsDelegate {
 
 impl ListDelegate for DescriptionsDelegate {
     type Item = DescriptionRow;
+
+    fn render_empty(
+        &mut self,
+        _: &mut Window,
+        cx: &mut Context<ListState<Self>>,
+    ) -> impl IntoElement {
+        empty_state(cx, "No descriptions yet")
+    }
 
     fn items_count(&self, _section: usize, _cx: &App) -> usize {
         self.rows.len()

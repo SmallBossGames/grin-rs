@@ -10,7 +10,7 @@ use gpui_kit::{
 };
 use grin_app::{
     GrinView,
-    canvas::geometry::{MatrixTransformer, find_functions_area},
+    canvas::geometry::{MatrixTransformer, find_functions_area, shifted_area},
     state::CanvasState,
 };
 use grin_domain::{
@@ -150,21 +150,25 @@ fn scale_rectangle_zooms_both_axes(cx: &mut TestAppContext) {
     cx.read_entity(&state, |s, _| {
         let width = s.canvas_size.width.to_f64();
         let height = s.canvas_size.height.to_f64();
-        let transformer = MatrixTransformer::new(find_functions_area(
-            &s.model.cartesian_spaces,
-            width,
-            height,
+        // The handler works in window space, so the rectangle corners are
+        // the local ones shifted by the canvas origin.
+        let origin = s.canvas_origin;
+        let (ox, oy) = (origin.x.to_f64(), origin.y.to_f64());
+        let transformer = MatrixTransformer::new(shifted_area(
+            &find_functions_area(&s.model.cartesian_spaces, width, height),
+            ox,
+            oy,
         ));
         let space = &s.model.cartesian_spaces[0];
         let defaults = AxisScaleProperties::default();
         let expected_min_x =
-            transformer.transform_pixel_to_units(100.0, &defaults, space.x_axis.direction);
+            transformer.transform_pixel_to_units(100.0 + ox, &defaults, space.x_axis.direction);
         let expected_max_x =
-            transformer.transform_pixel_to_units(300.0, &defaults, space.x_axis.direction);
+            transformer.transform_pixel_to_units(300.0 + ox, &defaults, space.x_axis.direction);
         let expected_min_y =
-            transformer.transform_pixel_to_units(300.0, &defaults, space.y_axis.direction);
+            transformer.transform_pixel_to_units(300.0 + oy, &defaults, space.y_axis.direction);
         let expected_max_y =
-            transformer.transform_pixel_to_units(100.0, &defaults, space.y_axis.direction);
+            transformer.transform_pixel_to_units(100.0 + oy, &defaults, space.y_axis.direction);
         let x = &space.x_axis.scale_properties;
         let y = &space.y_axis.scale_properties;
         assert!((x.min_value - expected_min_x).abs() < 1e-9, "x min: {x:?}");
@@ -187,7 +191,8 @@ fn edit_press_on_function_starts_trace(cx: &mut TestAppContext) {
             .expect("the frame painted the pixel cache");
         (x_pixels[0], y_pixels[0])
     });
-    let down = window_point(cx, &state, point.0, point.1);
+    // `pixels_to_draw` is cached in window space, so it dispatches directly.
+    let down = GpuiPoint::new(px(point.0 as f32), px(point.1 as f32));
     dispatch(
         cx,
         handle,
@@ -315,7 +320,8 @@ fn move_drag_translates_the_function(cx: &mut TestAppContext) {
             .expect("the frame painted the pixel cache");
         (x_pixels[0], y_pixels[0])
     });
-    let down = window_point(cx, &state, point.0, point.1);
+    // `pixels_to_draw` is cached in window space, so it dispatches directly.
+    let down = GpuiPoint::new(px(point.0 as f32), px(point.1 as f32));
     dispatch(
         cx,
         handle,
@@ -345,7 +351,8 @@ fn move_drag_translates_the_function(cx: &mut TestAppContext) {
     );
     let has_settings = cx.read_entity(&state, |s, _| s.move_settings.is_some());
     assert!(has_settings, "press in move mode arms the move settings");
-    let moved = window_point(cx, &state, point.0 + 40.0, point.1 + 40.0);
+    // `point` is already window-space, so the drag target is shifted directly.
+    let moved = GpuiPoint::new(px((point.0 + 40.0) as f32), px((point.1 + 40.0) as f32));
     dispatch(
         cx,
         handle,

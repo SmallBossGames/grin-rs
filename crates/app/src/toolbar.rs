@@ -5,7 +5,7 @@ use gpui_kit::{
     App, Entity, IntoElement, Window,
     assets::IconName,
     component::{
-        Icon,
+        Disableable as _, Icon,
         button::{Button, ButtonVariants as _},
         h_flex,
         tab::{Tab, TabBar},
@@ -26,11 +26,12 @@ pub fn toolbar_view(
     state: Entity<CanvasState>,
     selected_tab: usize,
     view: Entity<GrinView>,
+    cx: &mut App,
 ) -> impl IntoElement {
     let content = match selected_tab {
-        1 => modes_content(state),
-        2 => math_content(state),
-        3 => transform_content(state),
+        1 => modes_content(state, cx),
+        2 => math_content(state, cx),
+        3 => transform_content(state, cx),
         _ => chart_content(state),
     };
     v_flex()
@@ -52,32 +53,45 @@ pub fn toolbar_view(
 /// The chart tab (JFX `ChartToolBar`): Normalize plus the Add Function entry.
 fn chart_content(state: Entity<CanvasState>) -> gpui_kit::AnyElement {
     let add_state = state.clone();
-    div()
-        .flex_row()
+    // `h_flex`, not `div().flex_row()`: gpui divs default to block display,
+    // where a flex-direction alone has no effect.
+    h_flex()
         .gap_2()
-        .child(Button::new("normalize").label("Normalize").on_click(
-            move |_, _: &mut gpui_kit::Window, cx: &mut App| {
-                state.update(cx, |s, ctx| {
-                    s.model.normalize_spaces();
-                    ctx.notify();
-                });
-            },
-        ))
-        .child(Button::new("add-function").label("Add function").on_click(
-            move |_, window, cx: &mut App| {
-                crate::dialogs::add_function::open(add_state.clone(), window, cx);
-            },
-        ))
+        // The chart tab's main action carries the emphasis; the view
+        // utility stays quiet.
+        .child(
+            Button::new("normalize")
+                .label("Normalize")
+                .ghost()
+                .on_click(move |_, _: &mut gpui_kit::Window, cx: &mut App| {
+                    state.update(cx, |s, ctx| {
+                        s.model.normalize_spaces();
+                        ctx.notify();
+                    });
+                }),
+        )
+        .child(
+            Button::new("add-function")
+                .label("Add function")
+                .primary()
+                .on_click(move |_, window, cx: &mut App| {
+                    crate::dialogs::add_function::open(add_state.clone(), window, cx);
+                }),
+        )
         .into_any_element()
 }
 
 /// The math tab (JFX `MathToolBar`): intersections modal, direct derivative,
 /// wavelet and integral modals.
-fn math_content(state: Entity<CanvasState>) -> gpui_kit::AnyElement {
+fn math_content(state: Entity<CanvasState>, cx: &mut App) -> gpui_kit::AnyElement {
     let intersections_state = state.clone();
     let derivative_state = state.clone();
     let wavelet_state = state.clone();
     let integral_state = state.clone();
+    // Selection-dependent actions are disabled without a selection instead
+    // of silently doing nothing (the view observes the state, so this
+    // re-evaluates on every selection change).
+    let has_selection = !state.read(cx).selected_functions.is_empty();
     h_flex()
         .gap_2()
         .child(
@@ -94,6 +108,8 @@ fn math_content(state: Entity<CanvasState>) -> gpui_kit::AnyElement {
         .child(
             Button::new("math-derivative")
                 .label("Apply derivative")
+                .disabled(!has_selection)
+                .tooltip("Select a function first")
                 .on_click(move |_, _: &mut gpui_kit::Window, cx: &mut App| {
                     let keys: Vec<_> = derivative_state.read(cx).selected_functions.clone();
                     for key in keys {
@@ -101,26 +117,32 @@ fn math_content(state: Entity<CanvasState>) -> gpui_kit::AnyElement {
                     }
                 }),
         )
-        .child(Button::new("math-wavelet").label("Apply wavelet").on_click(
-            move |_, window, cx: &mut App| {
-                // The original acts on the first selected function and does
-                // nothing without a selection.
-                let Some(&(space_ix, function_ix)) =
-                    wavelet_state.read(cx).selected_functions.first()
-                else {
-                    return;
-                };
-                crate::dialogs::math::open_wavelet(
-                    wavelet_state.clone(),
-                    (space_ix, function_ix),
-                    window,
-                    cx,
-                );
-            },
-        ))
+        .child(
+            Button::new("math-wavelet")
+                .label("Apply wavelet")
+                .disabled(!has_selection)
+                .tooltip("Select a function first")
+                .on_click(move |_, window, cx: &mut App| {
+                    // The original acts on the first selected function and does
+                    // nothing without a selection.
+                    let Some(&(space_ix, function_ix)) =
+                        wavelet_state.read(cx).selected_functions.first()
+                    else {
+                        return;
+                    };
+                    crate::dialogs::math::open_wavelet(
+                        wavelet_state.clone(),
+                        (space_ix, function_ix),
+                        window,
+                        cx,
+                    );
+                }),
+        )
         .child(
             Button::new("math-integral")
                 .label("Find integral")
+                .disabled(!has_selection)
+                .tooltip("Select a function first")
                 .on_click(move |_, window, cx: &mut App| {
                     let Some(&(space_ix, function_ix)) =
                         integral_state.read(cx).selected_functions.first()
@@ -140,11 +162,14 @@ fn math_content(state: Entity<CanvasState>) -> gpui_kit::AnyElement {
 
 /// The transform tab (JFX `TransformToolBar`): Edit, Mirror X, Mirror Y and
 /// Localize.
-fn transform_content(state: Entity<CanvasState>) -> gpui_kit::AnyElement {
+fn transform_content(state: Entity<CanvasState>, cx: &mut App) -> gpui_kit::AnyElement {
     let edit_state = state.clone();
     let mirror_x_state = state.clone();
     let mirror_y_state = state.clone();
     let localize_state = state.clone();
+    // Mirrors act on the selection; without one they are disabled rather
+    // than silent no-ops.
+    let has_selection = !state.read(cx).selected_functions.is_empty();
     h_flex()
         .gap_2()
         .child(Button::new("transform-edit").label("Edit").on_click(
@@ -155,6 +180,8 @@ fn transform_content(state: Entity<CanvasState>) -> gpui_kit::AnyElement {
         .child(
             Button::new("transform-mirror-x")
                 .label("Mirror X")
+                .disabled(!has_selection)
+                .tooltip("Select a function first")
                 .on_click(move |_, _: &mut gpui_kit::Window, cx: &mut App| {
                     for key in mirror_x_state.read(cx).selected_functions.clone() {
                         toggle_mirror(&mirror_x_state, key, true, false, cx);
@@ -164,6 +191,8 @@ fn transform_content(state: Entity<CanvasState>) -> gpui_kit::AnyElement {
         .child(
             Button::new("transform-mirror-y")
                 .label("Mirror Y")
+                .disabled(!has_selection)
+                .tooltip("Select a function first")
                 .on_click(move |_, _: &mut gpui_kit::Window, cx: &mut App| {
                     for key in mirror_y_state.read(cx).selected_functions.clone() {
                         toggle_mirror(&mirror_y_state, key, false, true, cx);
@@ -256,8 +285,9 @@ fn toggle_mirror(
 }
 
 /// The modes tab (JFX `ModesToolBar`): the five edit-mode buttons. The
-/// original shows no active-mode indicator, and neither does the port.
-fn modes_content(state: Entity<CanvasState>) -> gpui_kit::AnyElement {
+/// active mode carries a filled (secondary) treatment so the current mode
+/// is always visible; the JFX original shows no indicator.
+fn modes_content(state: Entity<CanvasState>, cx: &mut App) -> gpui_kit::AnyElement {
     let modes = [
         ("mode-view", IconName::Eye, "View", EditMode::View),
         (
@@ -270,17 +300,25 @@ fn modes_content(state: Entity<CanvasState>) -> gpui_kit::AnyElement {
         ("mode-scale", IconName::Maximize, "Scale", EditMode::Scale),
         ("mode-edit", IconName::Pencil, "Edit", EditMode::Edit),
     ];
+    let active = state.read(cx).edit_mode;
     h_flex()
         .gap_1()
         .children(modes.into_iter().map(|(id, icon, tooltip, mode)| {
             let state = state.clone();
-            Button::new(id)
+            let button = Button::new(id)
                 .icon(Icon::new(icon))
                 .tooltip(tooltip)
-                .ghost()
                 .on_click(move |_, _: &mut gpui_kit::Window, cx: &mut App| {
-                    state.update(cx, |s, _| s.edit_mode = mode);
-                })
+                    state.update(cx, |s, ctx| {
+                        s.edit_mode = mode;
+                        ctx.notify();
+                    });
+                });
+            if mode == active {
+                button.secondary()
+            } else {
+                button.ghost()
+            }
         }))
         .into_any_element()
 }

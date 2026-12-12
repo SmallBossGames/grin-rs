@@ -3312,6 +3312,7 @@ name = "grin-app"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "gpui-pre",
  "grin-domain",
 ]
 

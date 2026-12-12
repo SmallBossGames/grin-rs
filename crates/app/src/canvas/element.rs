@@ -7,6 +7,7 @@
 
 use std::collections::HashMap;
 
+use gpui::ContentMask;
 use gpui_kit::{
     App, Bounds, Entity, Font, Hsla, IntoElement, PathBuilder, Pixels, Point, Styled as _,
     TextAlign, Window, canvas, component::ActiveTheme as _, point, px, size,
@@ -14,7 +15,9 @@ use gpui_kit::{
 use grin_domain::canvas::{ConcatenationAxis, Description, Direction, FontInfo, Offsets};
 use grin_domain::models::{Color, LineType};
 
-use crate::canvas::geometry::{FunctionsArea, MatrixTransformer, find_functions_area};
+use crate::canvas::geometry::{
+    FunctionsArea, MatrixTransformer, find_functions_area, shifted_area,
+};
 use crate::canvas::marks::{DrawingMark, build_marks};
 use crate::canvas::theme::{effective, to_hsla};
 use crate::state::{AxisKey, CanvasState};
@@ -75,15 +78,29 @@ fn paint_canvas(
     // The canvas surface: the original canvas sits on the window background.
     paint_rect_filled(window, bounds, cx.theme().background);
 
-    let area = find_functions_area(&state.model.cartesian_spaces, width, height);
+    // The paint origin is window-space, so the canvas-local area moves with it.
+    let area = shifted_area(
+        &find_functions_area(&state.model.cartesian_spaces, width, height),
+        bounds.origin.x.to_f64(),
+        bounds.origin.y.to_f64(),
+    );
     let transformer = MatrixTransformer::new(area);
 
     // Axis marks, measured once per axis and shared by the grid and the axes
     // layer (the originals measure twice with the same result).
     let axis_marks = compute_axis_marks(&state, &transformer, window);
 
-    paint_grid(window, &state, &area, width, height, &axis_marks);
-    paint_functions(window, &state, dark);
+    let (origin_x, origin_y) = (bounds.origin.x.to_f64(), bounds.origin.y.to_f64());
+    // Curves and descriptions are clipped to the plot rectangle: zoomed-out
+    // data must not spill over the axis strips, toolbar or panel.
+    let plot = Bounds::new(
+        point(px(area.x as f32), px(area.y as f32)),
+        size(px(area.width as f32), px(area.height as f32)),
+    );
+    paint_grid(window, &state, &area, &axis_marks);
+    window.with_content_mask(Some(ContentMask { bounds: plot }), |window| {
+        paint_functions(window, &state, dark);
+    });
     paint_axes(
         window,
         cx,
@@ -92,10 +109,14 @@ fn paint_canvas(
         &transformer,
         width,
         height,
+        origin_x,
+        origin_y,
         &axis_marks,
         dark,
     );
-    paint_descriptions(window, cx, &state, &transformer, dark);
+    window.with_content_mask(Some(ContentMask { bounds: plot }), |window| {
+        paint_descriptions(window, cx, &state, &transformer, dark)
+    });
     paint_ui_layer(window, cx, &state, &transformer, dark);
 }
 
@@ -104,7 +125,12 @@ fn paint_canvas(
 fn transform_spaces(state: &mut CanvasState) {
     let width = state.canvas_size.width.to_f64();
     let height = state.canvas_size.height.to_f64();
-    let area = find_functions_area(&state.model.cartesian_spaces, width, height);
+    // The paint origin is window-space, so the canvas-local area moves with it.
+    let area = shifted_area(
+        &find_functions_area(&state.model.cartesian_spaces, width, height),
+        state.canvas_origin.x.to_f64(),
+        state.canvas_origin.y.to_f64(),
+    );
     let transformer = MatrixTransformer::new(area);
 
     for space in &mut state.model.cartesian_spaces {
@@ -166,15 +192,14 @@ fn paint_grid(
     window: &mut Window,
     state: &CanvasState,
     area: &FunctionsArea,
-    width: f64,
-    height: f64,
     axis_marks: &HashMap<AxisKey, Vec<DrawingMark>>,
 ) {
     let grid_color = to_hsla(GRID_COLOR);
-    let min_y_pixel = area.top();
-    let max_y_pixel = height - area.bottom();
-    let min_x_pixel = area.left();
-    let max_x_pixel = width - area.right();
+    // The area is window-space, so its edges are the pixel range directly.
+    let min_y_pixel = area.y;
+    let max_y_pixel = area.y + area.height;
+    let min_x_pixel = area.x;
+    let max_x_pixel = area.x + area.width;
 
     for (space_ix, space) in state.model.cartesian_spaces.iter().enumerate() {
         if !space.is_show_grid {
@@ -336,6 +361,8 @@ fn paint_axes(
     transformer: &MatrixTransformer,
     width: f64,
     height: f64,
+    origin_x: f64,
+    origin_y: f64,
     axis_marks: &HashMap<AxisKey, Vec<DrawingMark>>,
     dark: bool,
 ) {
@@ -349,7 +376,17 @@ fn paint_axes(
                 continue;
             }
             let marks_color = to_hsla(effective(axis.style_properties.marks_color, dark));
-            draw_axis_background(window, &offsets, axis, area, width, height, marks_color);
+            draw_axis_background(
+                window,
+                &offsets,
+                axis,
+                area,
+                width,
+                height,
+                origin_x,
+                origin_y,
+                marks_color,
+            );
             draw_axis_marks(
                 window,
                 cx,
@@ -358,6 +395,8 @@ fn paint_axes(
                 (space_ix, is_x),
                 width,
                 height,
+                origin_x,
+                origin_y,
                 axis_marks,
                 transformer,
                 marks_color,
@@ -369,6 +408,7 @@ fn paint_axes(
 
 /// Draws one axis strip background and its inner edge line
 /// (C# `AxisDrawElement.DrawAxisBackground`).
+#[allow(clippy::too_many_arguments)]
 fn draw_axis_background(
     window: &mut Window,
     offsets: &Offsets,
@@ -376,13 +416,15 @@ fn draw_axis_background(
     area: &FunctionsArea,
     canvas_width: f64,
     canvas_height: f64,
+    origin_x: f64,
+    origin_y: f64,
     line_color: Hsla,
 ) {
     let axis_height = axis.style_properties.border_height;
     let background = to_hsla(axis.style_properties.background_color);
     match axis.direction {
         Direction::Left => {
-            let x = offsets.left;
+            let x = origin_x + offsets.left;
             let y = area.y;
             let h = area.height;
             paint_line(
@@ -402,7 +444,7 @@ fn draw_axis_background(
             );
         }
         Direction::Right => {
-            let x = canvas_width - offsets.right - axis_height;
+            let x = origin_x + canvas_width - offsets.right - axis_height;
             let y = area.y;
             let h = area.height;
             paint_line(
@@ -423,7 +465,7 @@ fn draw_axis_background(
         }
         Direction::Top => {
             let x = area.x;
-            let y = offsets.top;
+            let y = origin_y + offsets.top;
             let w = area.width;
             paint_line(
                 window,
@@ -443,7 +485,7 @@ fn draw_axis_background(
         }
         Direction::Bottom => {
             let x = area.x;
-            let y = canvas_height - offsets.bottom - axis_height;
+            let y = origin_y + canvas_height - offsets.bottom - axis_height;
             let w = area.width;
             paint_line(
                 window,
@@ -475,6 +517,8 @@ fn draw_axis_marks(
     marks_key: AxisKey,
     width: f64,
     height: f64,
+    origin_x: f64,
+    origin_y: f64,
     axis_marks: &HashMap<AxisKey, Vec<DrawingMark>>,
     transformer: &MatrixTransformer,
     marks_color: Hsla,
@@ -483,9 +527,10 @@ fn draw_axis_marks(
     let axis_height = axis.style_properties.border_height;
     let base_coordinate = offsets.get_by_direction(direction) + axis_height / 2.0;
     let marks_coordinate = match direction {
-        Direction::Left | Direction::Top => base_coordinate,
-        Direction::Right => width - base_coordinate,
-        Direction::Bottom => height - base_coordinate,
+        Direction::Left => origin_x + base_coordinate,
+        Direction::Top => origin_y + base_coordinate,
+        Direction::Right => origin_x + width - base_coordinate,
+        Direction::Bottom => origin_y + height - base_coordinate,
     };
     let marks: &[DrawingMark] = axis_marks
         .get(&marks_key)
@@ -539,49 +584,29 @@ fn draw_axis_marks(
         }
         Direction::Left | Direction::Right => {
             // Documented deviation: the originals rotate the axis name -90°
-            // and use its height as the horizontal footprint; GPUI has no
-            // rotated-text primitive, so the name is drawn horizontally and
-            // its width drives the layout instead.
-            let (name_width, name_height) = measure_text(window, &axis.name, font);
-            let marks_width = marks.iter().map(|m| m.width).fold(0.0, f64::max);
-            let offset = marks_width - (name_width + marks_width) / 2.0;
-            let (marks_x, label_x) = match direction {
-                Direction::Left => (
-                    marks_coordinate + marks_width / 2.0 + DISTANCE_TO_LABEL / 2.0 - offset,
-                    marks_coordinate - name_width / 2.0 - DISTANCE_TO_LABEL / 2.0 - offset,
-                ),
-                Direction::Right => (
-                    marks_coordinate - marks_width / 2.0 - DISTANCE_TO_LABEL / 2.0 + offset,
-                    marks_coordinate + name_width / 2.0 + DISTANCE_TO_LABEL / 2.0 + offset,
-                ),
-                Direction::Top | Direction::Bottom => unreachable!("vertical axis"),
-            };
+            // inside the strip; gpui-pre has no rotated-text primitive, so
+            // the name is not painted on the canvas at all (the Axes panel
+            // lists it) and the tick labels fill the strip instead.
             for mark in marks {
+                let label_x = match direction {
+                    Direction::Left => {
+                        marks_coordinate + axis_height / 2.0 - DISTANCE_TO_LABEL - mark.width
+                    }
+                    Direction::Right => marks_coordinate - axis_height / 2.0 + DISTANCE_TO_LABEL,
+                    Direction::Top | Direction::Bottom => unreachable!("vertical axis"),
+                };
                 paint_text(
                     window,
                     cx,
                     &mark.text,
                     point(
-                        px((marks_x - mark.width / 2.0) as f32),
+                        px(label_x as f32),
                         px((mark.coordinate - mark.height / 2.0) as f32),
                     ),
                     font,
                     marks_color,
                 );
             }
-            let (min_pixel, max_pixel) = transformer.min_max_pixel(direction);
-            let label_y = min_pixel + (max_pixel - min_pixel) / 2.0;
-            paint_text(
-                window,
-                cx,
-                &axis.name,
-                point(
-                    px((label_x - name_width / 2.0) as f32),
-                    px((label_y - name_height / 2.0) as f32),
-                ),
-                font,
-                marks_color,
-            );
         }
     }
 }

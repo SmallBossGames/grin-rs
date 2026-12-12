@@ -17,7 +17,7 @@ use grin_domain::canvas::{
 use grin_domain::models::Point;
 
 use crate::{
-    canvas::geometry::{MatrixTransformer, find_functions_area, find_located_axis},
+    canvas::geometry::{MatrixTransformer, find_functions_area, find_located_axis, shifted_area},
     state::{AxisKey, CanvasState, ContextMenuSettings},
 };
 
@@ -27,11 +27,13 @@ const AXIS_SCALING_COEFFICIENT: f64 = 0.003;
 /// (JFX `ReleaseMouseHandler`).
 const MIN_SELECTION_AREA: f64 = 10.0;
 
-/// Converts a window-relative event position to canvas-local coordinates.
-fn local_point(state: &CanvasState, position: GpuiPoint<Pixels>) -> Point {
+/// The window-space position of a platform input event. The whole canvas
+/// pipeline (area, transformer, pixel cache) lives in window space, so
+/// event positions are used as they arrive.
+fn window_point(position: GpuiPoint<Pixels>) -> Point {
     Point {
-        x: (position.x - state.canvas_origin.x).to_f64(),
-        y: (position.y - state.canvas_origin.y).to_f64(),
+        x: position.x.to_f64(),
+        y: position.y.to_f64(),
     }
 }
 
@@ -39,7 +41,11 @@ fn local_point(state: &CanvasState, position: GpuiPoint<Pixels>) -> Point {
 pub(crate) fn transformer_for(state: &CanvasState) -> MatrixTransformer {
     let width = state.canvas_size.width.to_f64();
     let height = state.canvas_size.height.to_f64();
-    let area = find_functions_area(&state.model.cartesian_spaces, width, height);
+    let area = shifted_area(
+        &find_functions_area(&state.model.cartesian_spaces, width, height),
+        state.canvas_origin.x.to_f64(),
+        state.canvas_origin.y.to_f64(),
+    );
     MatrixTransformer::new(area)
 }
 
@@ -55,7 +61,7 @@ fn axis_at(state: &CanvasState, key: AxisKey) -> &ConcatenationAxis {
 /// picker land with their own ports; until then only the left button acts.
 pub fn on_mouse_down(state: &Entity<CanvasState>, event: &MouseDownEvent, cx: &mut App) {
     state.update(cx, |s, ctx| {
-        let point = local_point(s, event.position);
+        let point = window_point(event.position);
         // The right button opens the context menu and leaves the selection
         // alone (JFX `PressedMouseHandler` secondary branch).
         if event.button == MouseButton::Right {
@@ -115,7 +121,7 @@ pub fn on_mouse_move(state: &Entity<CanvasState>, event: &MouseMoveEvent, cx: &m
         return;
     }
     state.update(cx, |s, ctx| {
-        let point = local_point(s, event.position);
+        let point = window_point(event.position);
 
         if s.edit_mode == EditMode::Scale {
             if locate_axis(s, point).is_none() {
@@ -205,7 +211,7 @@ pub fn on_scroll(state: &Entity<CanvasState>, event: &ScrollEvent, cx: &mut App)
         gpui_kit::ScrollDelta::Lines(delta) => delta.y as f64,
     };
     state.update(cx, |s, ctx| {
-        let point = local_point(s, event.position);
+        let point = window_point(event.position);
         let transformer = transformer_for(s);
         match locate_axis(s, point) {
             Some(key) => scale_axis(s, &transformer, key, point, delta),
@@ -250,7 +256,10 @@ fn select_at(s: &mut CanvasState, point: Point) {
 fn locate_axis(s: &CanvasState, point: Point) -> Option<AxisKey> {
     let width = s.canvas_size.width.to_f64();
     let height = s.canvas_size.height.to_f64();
-    find_located_axis(&s.model.cartesian_spaces, point.x, point.y, width, height)
+    // Axis strips are laid out in canvas-local coordinates.
+    let x = point.x - s.canvas_origin.x.to_f64();
+    let y = point.y - s.canvas_origin.y.to_f64();
+    find_located_axis(&s.model.cartesian_spaces, x, y, width, height)
 }
 
 /// Starts the trace on the function under the cursor (JFX
