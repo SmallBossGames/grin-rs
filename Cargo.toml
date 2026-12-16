@@ -7,7 +7,7 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace.dependencies]
-gpui-kit = "0.13"
+gpui-kit = "1.0"
 # Direct dependency only for `ContentMask`: the plot-area clip around the
 # function layer (gpui-kit re-exports the rest of the gpui surface we need).
-gpui = { version = "=0.3.16", package = "gpui-pre" }
+gpui = "=0.3.0"

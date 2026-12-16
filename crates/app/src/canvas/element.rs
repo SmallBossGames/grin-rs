@@ -9,16 +9,16 @@ use std::collections::HashMap;
 
 use gpui::ContentMask;
 use gpui_kit::{
-    App, Bounds, Entity, Font, Hsla, IntoElement, PathBuilder, Pixels, Point, Styled as _,
-    TextAlign, Window, canvas, component::ActiveTheme as _, point, px, size,
+    canvas, component::ActiveTheme as _, point, px, size, App, Bounds, Entity, Font, Hsla,
+    IntoElement, PathBuilder, Pixels, Point, Styled as _, TextAlign, Window,
 };
 use grin_domain::canvas::{ConcatenationAxis, Description, Direction, FontInfo, Offsets};
 use grin_domain::models::{Color, LineType};
 
 use crate::canvas::geometry::{
-    FunctionsArea, MatrixTransformer, find_functions_area, shifted_area,
+    find_functions_area, shifted_area, FunctionsArea, MatrixTransformer,
 };
-use crate::canvas::marks::{DrawingMark, build_marks};
+use crate::canvas::marks::{build_marks, DrawingMark};
 use crate::canvas::theme::{effective, to_hsla};
 use crate::state::{AxisKey, CanvasState};
 
@@ -584,7 +584,7 @@ fn draw_axis_marks(
         }
         Direction::Left | Direction::Right => {
             // Documented deviation: the originals rotate the axis name -90°
-            // inside the strip; gpui-pre has no rotated-text primitive, so
+            // inside the strip; gpui has no rotated-text primitive, so
             // the name is not painted on the canvas at all (the Axes panel
             // lists it) and the tick labels fill the strip instead.
             for mark in marks {
