@@ -84,7 +84,7 @@ No feature flags, no toolchain pin, no CI, no scripts, no Makefile/justfile, no 
 
 ## Important Files
 
-- `Cargo.toml` — workspace: members, `gpui-kit = "0.13"`, `gpui = { version = "=0.3.16", package = "gpui-pre" }`, edition 2024.
+- `Cargo.toml` — workspace: members, `gpui-kit = "1.0"`, `gpui = "=0.3.0"`, edition 2024.
 - `crates/app/src/main.rs` → `lib.rs::run()` — entry: `gpui_kit::application().with_assets(AllAssets)`, `gpui_kit::init`, `menus::init_menus`, window 800×600 (min 600×500), title "GrIn".
 - `crates/app/src/state.rs` — `CanvasState`: the single owner of all transient UI state (edit mode, selection, trace, drag, canvas size/origin).
 - `crates/domain/src/canvas/` — `mod.rs` (model), `services/mod.rs` (mutations), `project/mod.rs` (persistence).
@@ -96,7 +96,7 @@ No feature flags, no toolchain pin, no CI, no scripts, no Makefile/justfile, no 
 
 - Rust edition 2024 ⇒ rustc ≥ 1.85; no `rust-toolchain` file, no `.cargo/` config.
 - Cargo only; `Cargo.lock` is committed — keep it that way.
-- Deps: `gpui-kit` 0.13 (UI framework), `gpui-pre` 0.3.16 exact pin under the `gpui` name (ContentMask only), `calamine` 0.30 (XLSX), `serde`/`serde_json`. No git/patched/vendored deps.
+- Deps: `gpui-kit` 1.0 (UI framework), official `gpui` 0.3.0 exact pin (ContentMask only), `calamine` 0.30 (XLSX), `serde`/`serde_json`. No git/patched/vendored deps.
 - `gpui-kit` with `features = ["test-support"]` is a **dev-dependency of `grin-app` only** — never enable it in normal builds.
 - The binary needs a GPU/graphics stack at runtime (gpui is GPU-accelerated); headless test runs do not.
 
