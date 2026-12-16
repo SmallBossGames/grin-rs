@@ -6,6 +6,7 @@
 //! and the points choice of `PointsView` live inline in the Input tab
 //! because the guides forbid stacking the two original modals.
 
+use crate::dialogs::common::field;
 use gpui_kit::{
     Action as _, App, Entity, SharedString, Window,
     component::{
@@ -126,14 +127,6 @@ impl AxisForm {
             direction,
         }
     }
-}
-
-/// A text field entity pre-filled with `value`.
-fn field(value: &str, window: &mut Window, cx: &mut App) -> Entity<InputState> {
-    let state = cx.new(|cx| InputState::new(window, cx));
-    let text = SharedString::from(value);
-    state.update(cx, |s, ctx| s.set_value(text.clone(), window, ctx));
-    state
 }
 
 impl AddFunctionState {
@@ -372,21 +365,10 @@ fn axis_tab(
 
 /// Parses `#rrggbb` into a color (same shape as the change-axis dialog).
 fn parse_color(text: &str, field: &str) -> Result<Color, SharedString> {
-    let text = text.trim().trim_start_matches('#');
-    if text.len() != 6 {
-        return Err(SharedString::from(format!(
-            "The {field} is not a #rrggbb value: {text}"
-        )));
-    }
-    let r = u8::from_str_radix(&text[0..2], 16).ok();
-    let g = u8::from_str_radix(&text[2..4], 16).ok();
-    let b = u8::from_str_radix(&text[4..6], 16).ok();
-    match (r, g, b) {
-        (Some(r), Some(g), Some(b)) => Ok(Color::from_rgb(r, g, b)),
-        _ => Err(SharedString::from(format!(
-            "The {field} is not a #rrggbb value: {text}"
-        ))),
-    }
+    let stripped = text.trim().trim_start_matches('#');
+    crate::dialogs::common::parse_color(stripped).ok_or_else(|| {
+        SharedString::from(format!("The {field} is not a #rrggbb value: {stripped}"))
+    })
 }
 
 /// The input way radio group (JFX `InputWay` combo).

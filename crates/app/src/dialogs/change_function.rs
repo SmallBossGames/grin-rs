@@ -34,6 +34,7 @@ use grin_domain::{
     },
 };
 
+use crate::dialogs::common::{field, parse_color, to_hex};
 use crate::state::CanvasState;
 
 /// The transformer kinds offered by the original "Add" menu.
@@ -182,12 +183,6 @@ impl ChangeFunctionState {
     /// Builds the state with empty fields (JFX the view-model `init` fills
     /// them from the function through [`load`]).
     pub fn new(window: &mut Window, cx: &mut App) -> Self {
-        fn field(value: &str, window: &mut Window, cx: &mut App) -> Entity<InputState> {
-            let state = cx.new(|cx| InputState::new(window, cx));
-            let text = SharedString::from(value);
-            state.update(cx, |s, ctx| s.set_value(text.clone(), window, ctx));
-            state
-        }
         Self {
             function: ConcatenationFunction::new(
                 "",
@@ -1020,22 +1015,4 @@ pub fn submit(
         return Err(SharedString::from(message));
     }
     Ok(())
-}
-
-/// Parses `#rrggbb` into a color (the JFX color picker writes the same form
-/// of value into the model).
-fn parse_color(text: &str) -> Option<Color> {
-    let text = text.trim().trim_start_matches('#');
-    if text.len() != 6 {
-        return None;
-    }
-    let r = u8::from_str_radix(&text[0..2], 16).ok()?;
-    let g = u8::from_str_radix(&text[2..4], 16).ok()?;
-    let b = u8::from_str_radix(&text[4..6], 16).ok()?;
-    Some(Color::from_rgb(r, g, b))
-}
-
-/// The model color as `#rrggbb`.
-fn to_hex(color: Color) -> String {
-    format!("#{:02x}{:02x}{:02x}", color.r, color.g, color.b)
 }

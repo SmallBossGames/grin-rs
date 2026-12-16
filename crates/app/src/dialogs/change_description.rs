@@ -19,14 +19,12 @@ use gpui_kit::{
     prelude::*,
     px,
 };
-use grin_domain::{
-    canvas::{
-        CartesianSpace, ConcatenationAxis, Description, DescriptionDto, Direction,
-        services::DescriptionCanvasService,
-    },
-    models::Color,
+use grin_domain::canvas::{
+    CartesianSpace, ConcatenationAxis, Description, DescriptionDto, Direction,
+    services::DescriptionCanvasService,
 };
 
+use crate::dialogs::common::{field, parse_color, to_hex};
 use crate::state::CanvasState;
 
 /// The modal form state; every text field is an input entity so the controls
@@ -54,12 +52,6 @@ impl ChangeDescriptionState {
     /// Builds the state with the original create defaults (JFX
     /// `DescriptionModalForCreate`: offsets 30/30, black, 12, Arial).
     pub fn new(window: &mut Window, cx: &mut App) -> Self {
-        fn field(value: &str, window: &mut Window, cx: &mut App) -> Entity<InputState> {
-            let state = cx.new(|cx| InputState::new(window, cx));
-            let text = SharedString::from(value);
-            state.update(cx, |s, ctx| s.set_value(text.clone(), window, ctx));
-            state
-        }
         Self {
             description: None,
             space: CartesianSpace::new(
@@ -218,23 +210,6 @@ fn field_row(label: &str, state: &Entity<InputState>) -> impl gpui_kit::IntoElem
         .gap_2()
         .child(Label::new(SharedString::from(label.to_string())).w(px(120.0)))
         .child(Input::new(state))
-}
-
-/// Parses `#rrggbb` into a color.
-fn parse_color(text: &str) -> Option<Color> {
-    let text = text.trim().trim_start_matches('#');
-    if text.len() != 6 {
-        return None;
-    }
-    let r = u8::from_str_radix(&text[0..2], 16).ok()?;
-    let g = u8::from_str_radix(&text[2..4], 16).ok()?;
-    let b = u8::from_str_radix(&text[4..6], 16).ok()?;
-    Some(Color::from_rgb(r, g, b))
-}
-
-/// The model color as `#rrggbb`.
-fn to_hex(color: Color) -> String {
-    format!("#{:02x}{:02x}{:02x}", color.r, color.g, color.b)
 }
 
 /// Applies the form to the model (JFX `ChangeDescriptionViewModel.commit`).

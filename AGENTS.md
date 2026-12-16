@@ -49,8 +49,8 @@ Key patterns (explicit, not obvious from a skim):
 | `crates/domain/src/canvas/services/mod.rs` | The only sanctioned way to mutate the model |
 | `crates/domain/src/canvas/project/mod.rs` | `*.chart.json` snapshots + `ProjectLoader` |
 | `crates/app/src/` | UI: `lib.rs` (`run()`, `GrinView`), `state.rs`, `actions.rs`, `menus.rs`, `toolbar.rs`, `panel.rs`, `launcher.rs` |
-| `crates/app/src/canvas/` | `element.rs` (paint), `interactions.rs` (per-EditMode mouse/wheel), `geometry.rs` (`MatrixTransformer`), `marks.rs`, `theme.rs`, `context_menu.rs` |
-| `crates/app/src/dialogs/` | 8 modal modules, each following the state-struct + `open`/`submit_*` pattern |
+| `crates/app/src/canvas/` | `element.rs` (entry + per-frame `Frame`), `paint/` (grid/functions/axes/descriptions/ui_layer layers + `helpers` primitives), `interactions.rs` (per-EditMode mouse/wheel), `geometry.rs` (`MatrixTransformer`), `marks.rs`, `theme.rs`, `context_menu.rs` |
+| `crates/app/src/dialogs/` | modal modules, each following the state-struct + `open`/`submit_*` pattern; `common.rs` holds the shared form helpers (`field`, `parse_color`, `to_hex`) |
 | `crates/domain/tests/fixtures/` | XLSX workbooks for reader tests |
 | `crates/app/tests/` | UI integration tests + `common/mod.rs` fixture |
 | `tests/fixtures/` | CSVs staged from grin-javafx; **not referenced by any test yet** (FEATURES.md plans to reuse them) |
@@ -79,12 +79,12 @@ No feature flags, no toolchain pin, no CI, no scripts, no Makefile/justfile, no 
 - **Adding a modal**: follow `crates/app/src/dialogs/` — a state struct, an `open(...)` constructor, `submit_*(cx, …)` handlers; open on the current window; Escape dismisses; deletes stay no-confirm (original parity).
 - **Adding a command**: define it in `actions.rs`, register via `cx.on_action`, dispatch from every surface (menu/toolbar/context menu). Toolbar buttons that need a selection use `.disabled(!has_selection)` with a tooltip.
 - **Canvas painting order** (fixed): grid → functions (clipped by `ContentMask`) → axes → descriptions → UI layer (selection rect, trace). `pixels_to_draw` is recomputed each frame in paint; it is excluded from `ConcatenationFunction`'s `PartialEq` on purpose.
-- Clippy allowances (`too_many_arguments`, `large_enum_variant`) exist for port fidelity — don't "clean them up" without checking the original. Edition 2024 with let-chains (`if … && let Some(…)`) is in use.
+- Clippy allowances (`too_many_arguments`, `large_enum_variant`) exist for port fidelity — don't "clean them up" without checking the original. The app paint helpers' `too_many_arguments` were bundled into `canvas::paint::Frame` instead (same parameters, one struct); domain allowances stay. Edition 2024 with let-chains (`if … && let Some(…)`) is in use.
 - Transformer chains are transactional: `update_transformers_transaction` rolls back on failure; results cache in `PointsCache`.
 
 ## Important Files
 
-- `Cargo.toml` — workspace: members, `gpui-kit = "1.0"`, `gpui = "=0.3.0"`, edition 2024.
+- `Cargo.toml` — workspace: members, `gpui-kit = "0.13"`, `gpui = { version = "=0.3.16", package = "gpui-pre" }`, edition 2024.
 - `crates/app/src/main.rs` → `lib.rs::run()` — entry: `gpui_kit::application().with_assets(AllAssets)`, `gpui_kit::init`, `menus::init_menus`, window 800×600 (min 600×500), title "GrIn".
 - `crates/app/src/state.rs` — `CanvasState`: the single owner of all transient UI state (edit mode, selection, trace, drag, canvas size/origin).
 - `crates/domain/src/canvas/` — `mod.rs` (model), `services/mod.rs` (mutations), `project/mod.rs` (persistence).
@@ -96,7 +96,7 @@ No feature flags, no toolchain pin, no CI, no scripts, no Makefile/justfile, no 
 
 - Rust edition 2024 ⇒ rustc ≥ 1.85; no `rust-toolchain` file, no `.cargo/` config.
 - Cargo only; `Cargo.lock` is committed — keep it that way.
-- Deps: `gpui-kit` 1.0 (UI framework), official `gpui` 0.3.0 exact pin (ContentMask only), `calamine` 0.30 (XLSX), `serde`/`serde_json`. No git/patched/vendored deps.
+- Deps: `gpui-kit` 0.13 (UI framework), `gpui-pre` 0.3.16 exact pin under the `gpui` name (ContentMask only), `calamine` 0.30 (XLSX), `serde`/`serde_json`. No git/patched/vendored deps.
 - `gpui-kit` with `features = ["test-support"]` is a **dev-dependency of `grin-app` only** — never enable it in normal builds.
 - The binary needs a GPU/graphics stack at runtime (gpui is GPU-accelerated); headless test runs do not.
 

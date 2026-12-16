@@ -29,6 +29,7 @@ use grin_domain::{
     models::Color,
 };
 
+use crate::dialogs::common::{field, to_hex};
 use crate::state::CanvasState;
 
 /// The modal form state; every text field is an input entity so the controls
@@ -68,12 +69,6 @@ pub struct ChangeAxisState {
 impl ChangeAxisState {
     /// Builds the state with empty fields; [`load`] fills it from the axis.
     pub fn new(window: &mut Window, cx: &mut App) -> Self {
-        fn field(value: &str, window: &mut Window, cx: &mut App) -> Entity<InputState> {
-            let state = cx.new(|cx| InputState::new(window, cx));
-            let text = SharedString::from(value);
-            state.update(cx, |s, ctx| s.set_value(text.clone(), window, ctx));
-            state
-        }
         Self {
             axis: ConcatenationAxis::new("", Direction::Left),
             name: field("", window, cx),
@@ -354,28 +349,12 @@ fn parse_number(text: &str, field: &str) -> Result<f64, SharedString> {
         .map_err(|_| SharedString::from(format!("The {field} is not a number: {text}")))
 }
 
-/// Parses `#rrggbb` into a color.
+/// Parses `#rrggbb` into a color, naming the field in the error.
 fn parse_color(text: &str, field: &str) -> Result<Color, SharedString> {
-    let text = text.trim().trim_start_matches('#');
-    if text.len() != 6 {
-        return Err(SharedString::from(format!(
-            "The {field} is not a #rrggbb value: {text}"
-        )));
-    }
-    let r = u8::from_str_radix(&text[0..2], 16).ok();
-    let g = u8::from_str_radix(&text[2..4], 16).ok();
-    let b = u8::from_str_radix(&text[4..6], 16).ok();
-    match (r, g, b) {
-        (Some(r), Some(g), Some(b)) => Ok(Color::from_rgb(r, g, b)),
-        _ => Err(SharedString::from(format!(
-            "The {field} is not a #rrggbb value: {text}"
-        ))),
-    }
-}
-
-/// The model color as `#rrggbb`.
-fn to_hex(color: Color) -> String {
-    format!("#{:02x}{:02x}{:02x}", color.r, color.g, color.b)
+    let stripped = text.trim().trim_start_matches('#');
+    crate::dialogs::common::parse_color(stripped).ok_or_else(|| {
+        SharedString::from(format!("The {field} is not a #rrggbb value: {stripped}"))
+    })
 }
 
 /// Applies the form to the model (JFX `AxisChangeFragmentViewModel.commit`).

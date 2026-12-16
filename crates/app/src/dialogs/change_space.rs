@@ -26,6 +26,7 @@ use grin_domain::canvas::{
     services::CartesianCanvasService,
 };
 
+use crate::dialogs::common::field;
 use crate::state::CanvasState;
 
 /// The change form state.
@@ -89,14 +90,6 @@ impl CopySpaceState {
             name: field("", window, cx),
         }
     }
-}
-
-/// Creates an input entity with the given value.
-fn field(value: &str, window: &mut Window, cx: &mut App) -> Entity<InputState> {
-    let state = cx.new(|cx| InputState::new(window, cx));
-    let text = SharedString::from(value);
-    state.update(cx, |s, ctx| s.set_value(text.clone(), window, ctx));
-    state
 }
 
 /// Opens the change modal; the returned entity is the form state (tests

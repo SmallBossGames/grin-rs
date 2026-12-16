@@ -236,71 +236,45 @@ impl IntoElement for FunctionRow {
         let edit_function = self.function.clone();
         let delete_canvas = self.canvas.clone();
         let delete_function = self.function.clone();
-        h_flex()
-            .h(px(ROW_HEIGHT + ROW_GAP))
-            .px_2()
-            .gap_2()
-            .items_center()
+        let swatch = div()
+            .w(px(15.0))
+            .h(px(self.line_size.max(1.0) as f32))
+            .bg(self.color);
+        row()
+            .child(identity_lane(swatch))
+            .child(name_lane(self.name))
             .child(
-                div()
-                    .w_4()
-                    .flex_shrink_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(
-                        div()
-                            .w(px(15.0))
-                            .h(px(self.line_size.max(1.0) as f32))
-                            .bg(self.color),
-                    ),
-            )
-            .child(div().flex_1().min_w_0().truncate().child(self.name))
-            .child(
-                h_flex()
-                    .gap_1()
-                    .items_center()
-                    .flex_shrink_0()
-                    .child(
-                        Button::new("function-row-copy")
-                            .ghost()
-                            .icon(Icon::new(IconName::Copy))
-                            .tooltip("Copy")
-                            .on_click(move |_, window, cx: &mut App| {
-                                copy_function::open(
-                                    copy_canvas.clone(),
-                                    &copy_function,
-                                    window,
-                                    cx,
-                                );
-                            }),
-                    )
-                    .child(
-                        Button::new("function-row-edit")
-                            .ghost()
-                            .icon(Icon::new(IconName::Pencil))
-                            .tooltip("Edit")
-                            .on_click(move |_, window, cx: &mut App| {
-                                change_function::open(
-                                    edit_canvas.clone(),
-                                    &edit_function,
-                                    window,
-                                    cx,
-                                );
-                            }),
-                    )
-                    .child(
-                        Button::new("function-row-delete")
-                            .danger()
-                            .icon(Icon::new(IconName::Trash))
-                            .tooltip("Delete")
-                            .on_click(move |_, _, cx: &mut App| {
-                                delete_canvas.update(cx, |s, _| {
-                                    let mut service = FunctionCanvasService::new(&mut s.model);
-                                    service.delete_function(&delete_function);
-                                });
-                            }),
-                    ),
+                actions_lane()
+                    .child(action_button(
+                        "function-row-copy",
+                        IconName::Copy,
+                        "Copy",
+                        false,
+                        move |window, cx: &mut App| {
+                            copy_function::open(copy_canvas.clone(), &copy_function, window, cx);
+                        },
+                    ))
+                    .child(action_button(
+                        "function-row-edit",
+                        IconName::Pencil,
+                        "Edit",
+                        false,
+                        move |window, cx: &mut App| {
+                            change_function::open(edit_canvas.clone(), &edit_function, window, cx);
+                        },
+                    ))
+                    .child(action_button(
+                        "function-row-delete",
+                        IconName::Trash,
+                        "Delete",
+                        true,
+                        move |_, cx: &mut App| {
+                            delete_canvas.update(cx, |s, _| {
+                                let mut service = FunctionCanvasService::new(&mut s.model);
+                                service.delete_function(&delete_function);
+                            });
+                        },
+                    )),
             )
     }
 }
@@ -333,32 +307,18 @@ impl IntoElement for AxisRow {
     fn into_element(self) -> Self::Element {
         let canvas = self.canvas.clone();
         let axis = self.axis.clone();
-        h_flex()
-            .h(px(ROW_HEIGHT + ROW_GAP))
-            .px_2()
-            .gap_2()
-            .items_center()
-            .child(
-                div()
-                    .w_4()
-                    .flex_shrink_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(Icon::new(IconName::Axis3d)),
-            )
-            .child(div().flex_1().min_w_0().truncate().child(self.name))
-            .child(
-                h_flex().gap_1().items_center().flex_shrink_0().child(
-                    Button::new("axis-row-edit")
-                        .ghost()
-                        .icon(Icon::new(IconName::Pencil))
-                        .tooltip("Edit")
-                        .on_click(move |_, window, cx: &mut App| {
-                            change_axis::open(canvas.clone(), &axis, window, cx);
-                        }),
-                ),
-            )
+        row()
+            .child(identity_lane(Icon::new(IconName::Axis3d)))
+            .child(name_lane(self.name))
+            .child(actions_lane().child(action_button(
+                "axis-row-edit",
+                IconName::Pencil,
+                "Edit",
+                false,
+                move |window, cx: &mut App| {
+                    change_axis::open(canvas.clone(), &axis, window, cx);
+                },
+            )))
     }
 }
 
@@ -399,21 +359,9 @@ impl IntoElement for SpaceRow {
         let edit_space = self.space.clone();
         let delete_canvas = self.canvas.clone();
         let delete_space = self.space.clone();
-        h_flex()
-            .h(px(ROW_HEIGHT + ROW_GAP))
-            .px_2()
-            .gap_2()
-            .items_center()
-            .child(
-                div()
-                    .w_4()
-                    .flex_shrink_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(Icon::new(IconName::ChartScatter)),
-            )
-            .child(div().flex_1().min_w_0().truncate().child(self.name))
+        row()
+            .child(identity_lane(Icon::new(IconName::ChartScatter)))
+            .child(name_lane(self.name))
             .child(
                 Switch::new("space-row-grid")
                     .checked(self.show_grid)
@@ -435,50 +383,37 @@ impl IntoElement for SpaceRow {
                     }),
             )
             .child(
-                h_flex()
-                    .gap_1()
-                    .items_center()
-                    .flex_shrink_0()
-                    .child(
-                        Button::new("space-row-copy")
-                            .ghost()
-                            .icon(Icon::new(IconName::Copy))
-                            .tooltip("Copy")
-                            .on_click(move |_, window, cx: &mut App| {
-                                change_space::open_copy(
-                                    copy_canvas.clone(),
-                                    &copy_space,
-                                    window,
-                                    cx,
-                                );
-                            }),
-                    )
-                    .child(
-                        Button::new("space-row-edit")
-                            .ghost()
-                            .icon(Icon::new(IconName::Pencil))
-                            .tooltip("Edit")
-                            .on_click(move |_, window, cx: &mut App| {
-                                change_space::open_change(
-                                    edit_canvas.clone(),
-                                    &edit_space,
-                                    window,
-                                    cx,
-                                );
-                            }),
-                    )
-                    .child(
-                        Button::new("space-row-delete")
-                            .danger()
-                            .icon(Icon::new(IconName::Trash))
-                            .tooltip("Delete")
-                            .on_click(move |_, _, cx: &mut App| {
-                                delete_canvas.update(cx, |s, _| {
-                                    let mut service = CartesianCanvasService::new(&mut s.model);
-                                    service.delete_cartesian_space(&delete_space);
-                                });
-                            }),
-                    ),
+                actions_lane()
+                    .child(action_button(
+                        "space-row-copy",
+                        IconName::Copy,
+                        "Copy",
+                        false,
+                        move |window, cx: &mut App| {
+                            change_space::open_copy(copy_canvas.clone(), &copy_space, window, cx);
+                        },
+                    ))
+                    .child(action_button(
+                        "space-row-edit",
+                        IconName::Pencil,
+                        "Edit",
+                        false,
+                        move |window, cx: &mut App| {
+                            change_space::open_change(edit_canvas.clone(), &edit_space, window, cx);
+                        },
+                    ))
+                    .child(action_button(
+                        "space-row-delete",
+                        IconName::Trash,
+                        "Delete",
+                        true,
+                        move |_, cx: &mut App| {
+                            delete_canvas.update(cx, |s, _| {
+                                let mut service = CartesianCanvasService::new(&mut s.model);
+                                service.delete_cartesian_space(&delete_space);
+                            });
+                        },
+                    )),
             )
     }
 }
@@ -517,47 +452,29 @@ impl IntoElement for DescriptionRow {
         let canvas = self.canvas.clone();
         let space = self.space.clone();
         let description = self.description.clone();
-        h_flex()
-            .h(px(ROW_HEIGHT + ROW_GAP))
-            .px_2()
-            .gap_2()
-            .items_center()
-            .child(
-                div()
-                    .w_4()
-                    .flex_shrink_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(Icon::new(IconName::Type)),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .font_family(self.font.family.clone())
-                    .text_size(px(self.font.size as f32))
-                    .text_color(self.color)
-                    .child(self.text),
-            )
-            .child(
-                h_flex().gap_1().items_center().flex_shrink_0().child(
-                    Button::new("description-row-edit")
-                        .ghost()
-                        .icon(Icon::new(IconName::Pencil))
-                        .tooltip("Edit")
-                        .on_click(move |_, window, cx: &mut App| {
-                            change_description::open_update(
-                                canvas.clone(),
-                                &space,
-                                &description,
-                                window,
-                                cx,
-                            );
-                        }),
-                ),
-            )
+        let name = div()
+            .font_family(self.font.family.clone())
+            .text_size(px(self.font.size as f32))
+            .text_color(self.color)
+            .child(self.text);
+        row()
+            .child(identity_lane(Icon::new(IconName::Type)))
+            .child(name_lane(name))
+            .child(actions_lane().child(action_button(
+                "description-row-edit",
+                IconName::Pencil,
+                "Edit",
+                false,
+                move |window, cx: &mut App| {
+                    change_description::open_update(
+                        canvas.clone(),
+                        &space,
+                        &description,
+                        window,
+                        cx,
+                    );
+                },
+            )))
     }
 }
 
@@ -575,6 +492,57 @@ fn description_row(
         space: space.clone(),
         description: description.clone(),
     }
+}
+
+/// The shell of a list row: fixed lanes either side of a flexible name.
+fn row() -> Div {
+    h_flex()
+        .h(px(ROW_HEIGHT + ROW_GAP))
+        .px_2()
+        .gap_2()
+        .items_center()
+}
+
+/// The fixed-width identity lane (icon or color swatch) that keeps the names
+/// aligned across rows.
+fn identity_lane(child: impl IntoElement) -> Div {
+    div()
+        .w_4()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(child)
+}
+
+/// The flexible name lane: takes the row's leftover width and truncates.
+fn name_lane(name: impl IntoElement) -> Div {
+    div().flex_1().min_w_0().truncate().child(name)
+}
+
+/// The trailing lane holding the icon actions.
+fn actions_lane() -> Div {
+    h_flex().gap_1().items_center().flex_shrink_0()
+}
+
+/// An icon action button; the tooltip doubles as its accessible name.
+fn action_button<F>(
+    id: &'static str,
+    icon: IconName,
+    tooltip: &'static str,
+    danger: bool,
+    on_click: F,
+) -> Button
+where
+    F: Fn(&mut Window, &mut App) + 'static,
+{
+    let button = Button::new(id).icon(Icon::new(icon)).tooltip(tooltip);
+    let button = if danger {
+        button.danger()
+    } else {
+        button.ghost()
+    };
+    button.on_click(move |_, window, cx: &mut App| on_click(window, cx))
 }
 
 /// Muted empty-state hint naming the next action (design guide: an empty

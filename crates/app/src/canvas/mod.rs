@@ -6,4 +6,5 @@ pub mod element;
 pub mod geometry;
 pub mod interactions;
 pub mod marks;
+pub mod paint;
 pub mod theme;

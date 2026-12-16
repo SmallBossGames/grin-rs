@@ -7,6 +7,7 @@ pub mod change_axis;
 pub mod change_description;
 pub mod change_function;
 pub mod change_space;
+pub(crate) mod common;
 pub mod copy_function;
 pub mod localize;
 pub mod math;
