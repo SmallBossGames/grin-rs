@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-GrIn — a cartesian chart viewer (function plotting, axes, transforms, wavelet/derivative/integral analysis) built as a Rust rewrite on **gpui-kit**. Lineage: Kotlin/JavaFX original → C# port (`Grin.Domain`/`Grin.App`) → this repo. `docs/FEATURES.md` is the behavioral parity spec against the canonical `grin-javafx` reference: every feature needs a Rust counterpart **plus a test**, or a documented deviation. `docs/UI-DESIGN.md` defines the window shell, state ownership, and overlay mapping. There is no README; these docs are the spec.
+GrIn — a cartesian chart viewer (function plotting, axes, transforms, wavelet/derivative/integral analysis) built as a Rust rewrite on **gpui-kit**. Lineage: Kotlin/JavaFX original → C# port (`Grin.Domain`/`Grin.App`) → this repo. `docs/FEATURES.md` is the behavioral parity spec against the canonical `grin-javafx` reference: every feature needs a Rust counterpart **plus a test**, or a documented deviation. `docs/UI-DESIGN.md` defines the window shell, state ownership, and overlay mapping. `README.md` is the entry point (features, CLI, build); `docs/javafx-reference.md` is a historical architecture reference for the replaced JavaFX implementation, not the current Rust architecture.
 
 ## Architecture & Data Flow
 
@@ -54,7 +54,7 @@ Key patterns (explicit, not obvious from a skim):
 | `crates/domain/tests/fixtures/` | XLSX workbooks for reader tests |
 | `crates/app/tests/` | UI integration tests + `common/mod.rs` fixture |
 | `tests/fixtures/` | CSVs staged from grin-javafx; **not referenced by any test yet** (FEATURES.md plans to reuse them) |
-| `docs/` | `FEATURES.md` (parity spec + port decisions), `UI-DESIGN.md` (shell design) |
+| `docs/` | `FEATURES.md` (parity spec + port decisions), `UI-DESIGN.md` (shell design), `javafx-reference.md` (historical JavaFX spec) |
 
 ## Development Commands
 
@@ -63,7 +63,7 @@ cargo build                          # debug, both crates → target/debug/grin
 cargo build --release                # → target/release/grin
 cargo run                            # bin `grin` is unambiguous
 cargo test                           # whole workspace
-cargo test -p grin-domain            # ~85 unit tests
+cargo test -p grin-domain            # 94 unit tests
 cargo test -p grin-app               # UI integration tests
 cargo test -p grin-app --test canvas_interactions                        # one file
 cargo test -p grin-app --test canvas_interactions scale_rectangle_zooms_both_axes   # one test
@@ -90,6 +90,7 @@ No feature flags, no toolchain pin, no CI, no scripts, no Makefile/justfile, no 
 - `crates/domain/src/canvas/` — `mod.rs` (model), `services/mod.rs` (mutations), `project/mod.rs` (persistence).
 - `docs/FEATURES.md` — the behavioral spec; read the relevant section before touching a feature.
 - `docs/UI-DESIGN.md` — layout constants (panel 320px, row height 30), state-ownership table, overlay mapping.
+- `README.md` — entry point: features, CLI reference, build/run, module tree, doc index.
 - `crates/app/tests/common/mod.rs` — `open_window` fixture every UI test builds on.
 
 ## Runtime/Tooling Preferences

@@ -93,7 +93,9 @@ Rust counterpart + test, or an explicit documented deviation.
   точки / Сегменты / Прямоуголник незаполненные точки / Круг заполненные точки /
   Круг незаполненные точки), Drawing Step (int, default 1; keep index % step == 0).
 - Input: InputWay combo FILE "Файл" / ANALYTIC "Аналитически" / MANUAL "Вручную" (default FILE):
-  - FILE: Choose File button (`*.csv, *.xls, *.xlsx`) → the FileOptionsView fields
+  - FILE: Choose File button (original filter `*.csv, *.xls, *.xlsx`; grin-rs
+    uses an unfiltered platform file picker — recognition happens at load,
+    and unrecognized extensions are rejected with "Неправильный формат файла") → the FileOptionsView fields
     (Delimiter, Sheet Name, Excel Range) plus the "Опции чтения" reader-mode group and
     the "Как добавлять функции" add-mode group, inline in the Input tab because the
     guides forbid stacking the two original modals.
@@ -192,10 +194,11 @@ Rust counterpart + test, or an explicit documented deviation.
   fire FileCheckedEvent, close. Quirk: AddFunctionModalView's FileCheckedEvent
   subscription is commented out in the original (broken wiring); grin-avalonia has no
   subscriber either. grin-rs wires it end-to-end (documented bug fix, decision 6).
-- Readers: FileRecognizer (extension → csv/xls/xlsx/UNKNOWN); CsvReader (delimiter split;
+- Readers: FileRecognizer (extension → csv/xlsx/UNKNOWN, case sensitive; legacy .xls is
+  NOT recognized — it yields "Неправильный формат файла"); CsvReader (delimiter split;
   SEQUENCE requires even column count, error "Неверное количество колонок"); XLS/XLSX
-  (Apache POI in original; sheet + range); ExcelRange ("A0:B2" → 0-based indices,
-  multi-letter cells).
+  (Apache POI in original; sheet + range; grin-rs reads .xlsx via `calamine`);
+  ExcelRange ("A0:B2" → 0-based indices, multi-letter cells).
 - PointsView ONE_TO_MANY uses first value as x for every point (original quirk,
   preserved by Avalonia port), then transposes; SEQUENCE pairs consecutive values.
 
@@ -229,14 +232,17 @@ ComboBox helper, ListView cell factory. grin-rs equivalent: gpui-kit Form/Field 
   (documented deviation — theme-aware, consistent with Design Guides).
 - Test CSV fixtures available at
   `grin/gui/concatenation/src/test/resources/` (circle1.csv, set1.csv, van_der_pole*.csv,
-  modulator_full.csv, first_pair.csv, data_from_file.csv) — reuse as grin-rs test fixtures.
+  modulator_full.csv, first_pair.csv, data_from_file.csv). grin-rs has staged them under
+  its own root `tests/fixtures/` (circle1.csv, set1.csv, van_der_pole.csv,
+  van_der_pole_high.csv, data_from_file.csv, plus modulator/first_pair.csv and
+  modulator/modulator_full.csv) — no test references them yet.
 - No FXML/CSS anywhere; fully programmatic UI.
 
 ## 15. Keyboard shortcuts
 
-None in the original — all mouse interaction. grin-rs: keep the mouse UX identical; add
-standard menu shortcuts (save/open) per Design Guides accessibility rules as a documented
-deviation.
+None in the original — all mouse interaction. grin-rs: keep the mouse UX identical; the
+current code adds no keyboard shortcuts (no key bindings anywhere — an earlier plan to
+add Ctrl+S/Ctrl+O was never implemented).
 
 ## Port decisions (grin-rs)
 
@@ -256,8 +262,9 @@ deviation.
 4. VIEW-mode drag pan: RESOLVED — grin-javafx `DraggedHandler.handleDragged` pans the
    axis under the cursor (axis strip only) via `panAxis`; grin-rs implements the pan.
    The Avalonia port's no-op is rejected (canonical source wins).
-5. No keyboard shortcuts in original; add minimal standard bindings (Ctrl+S/Ctrl+O) per
-   Design Guides, documented as deviation.
+5. No keyboard shortcuts in original, and none in grin-rs either: the planned minimal
+   Ctrl+S/Ctrl+O bindings were never implemented (no `bind_keys` in the app). The UI is
+   fully mouse-driven, exactly like the original.
 6. FileCheckedEvent wiring: BROKEN in BOTH references (JavaFX subscription commented
    out; Avalonia has no subscriber) — the file-input path cannot complete in either.
    grin-rs wires it end-to-end (documented bug fix; all controller/reader logic exists
@@ -267,9 +274,10 @@ deviation.
      grin-avalonia never wires GridDrawElement (J1).
    - Trace crosshair in Edit mode: grin-rs DRAWS it (cross + circle + x=/y= label) —
      grin-avalonia dropped it (J2).
-   - Legacy .xls support: grin-rs SUPPORTS .xls (FileRecognizer, picker filter,
-     options dialog) — grin-avalonia dropped it (J3). Implementation: `calamine::Xls`
-     (the domain already depends on calamine; BIFF8 read included — no new crate).
+   - Legacy .xls support: NOT implemented in grin-rs — `FileRecognizer` recognizes only
+     `.csv`/`.xlsx` (case sensitive); `.xls` files are `Unknown` and rejected with
+     "Неправильный формат файла" (unit-tested). The planned `calamine::Xls` BIFF8 read
+     (note J3) was never added; grin-avalonia also dropped .xls.
    - View-mode pan: proportional 1:1 pixel tracking (J4), not Avalonia's ±0.5 steps.
    - CSV odd-cell error: Alert-style error + empty result + flow continues (J5), not
      an unhandled exception.

@@ -15,8 +15,9 @@ Task analysis per Design Guides "Start from the task", for the single main windo
 - Decision information: current edit mode, selection, axis scales, curve shapes.
 - States: empty canvas + empty lists (initial), loaded project, CLI chart load,
   file-import flow, error cases (bad expression, bad range, missing points).
-- Keyboard path: original has none; grin-rs adds Ctrl+S / Ctrl+O on the menu bar
-  only (documented deviation), everything else stays mouse-driven like the original.
+- Keyboard path: none — the original has none and grin-rs adds no key bindings
+  either (no `bind_keys` anywhere in the app); the UI is fully mouse-driven,
+  exactly like the original.
 
 ## Shell layout (single workspace)
 
@@ -36,8 +37,8 @@ Task analysis per Design Guides "Start from the task", for the single main windo
 
 - `h_flex().items_stretch()` for canvas row (canvas column needs full height);
   canvas child gets `flex_1().min_w_0()`.
-- Right panel: fixed 320 px (`w_80` on the rem scale ≈ 320 px at default base font —
-  use the rem helper, not px literal), hairline `border_color(cx.theme().border)`.
+- Right panel: fixed 320 px (`PANEL_WIDTH` constant applied with `px()`,
+  `panel.rs`), hairline `border_color(cx.theme().border)`.
 - Toolbar tabs: compact density (Design Guides: compact for toolbars); icon buttons
   with tooltips + accessible names (gpui-kit lucide `IconName`s replace the original
   PNGs — documented deviation).
