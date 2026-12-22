@@ -5,13 +5,13 @@
 > (the `grin-javafx` repo: Gradle modules `grin:analytic-fu`, `grin:math`,
 > `grin:gui:*`). The current GrIn is the Rust rewrite in this repo
 > ([`gpui-kit`](https://crates.io/crates/gpui-kit) on GPUI). Read the current
-> architecture in [`../README.md`](../README.md) and
+> architecture in [the docs hub](README.md) and
 > [`../AGENTS.md`](../AGENTS.md); the feature-by-feature parity spec between
 > this JavaFX original and the Rust port is
 > [`FEATURES.md`](FEATURES.md). All source paths below (`grin/analytic-fu/…`
-> etc.) refer to the `grin-javafx` repository, not this one. Class and module
-> names are kept verbatim as the behavioral spec the Rust port was built
-> against.
+> etc.) refer to the `grin-javafx` reference repository, not this one — it
+> is not vendored here. Class and module names are kept verbatim as the
+> behavioral spec the Rust port was built against.
 
 ## Purpose
 

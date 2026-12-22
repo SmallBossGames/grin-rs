@@ -1,8 +1,9 @@
 # GrIn Feature Parity Checklist (grin-rs working copy)
 
-Source inventory of the canonical Kotlin/JavaFX app (`/home/agarder/IdeaProjects/grin-javafx`),
-cross-checked against the Avalonia port (`/home/agarder/IdeaProjects/grin-avalonia`,
-`docs/parity-checklist.md`). Paths below are relative to the grin-javafx root unless noted.
+Source inventory of the canonical Kotlin/JavaFX app (the `grin-javafx` reference
+repo), cross-checked against the Avalonia port (`grin-avalonia`, its own
+`docs/parity-checklist.md`). Neither reference repo is vendored here; paths
+below are relative to the `grin-javafx` root unless noted.
 This file is the parity checklist for the Rust rewrite: every item must end up with a
 Rust counterpart + test, or an explicit documented deviation.
 
